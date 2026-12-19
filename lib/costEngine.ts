@@ -1,4 +1,3 @@
-cat > lib/costEngine.ts << 'EOF'
 import { MODELS, getModel, type ModelPrice, type Tier } from "./pricing";
 
 export type TaskType = "chat" | "classification" | "summarisation" | "code" | "rag" | "agentic";
@@ -230,4 +229,3 @@ export function analyzeWorkload(lines: WorkloadLine[]): WorkloadResult {
     verdict: monthlySavings > 1000 ? "high" : monthlySavings < 50 ? "low" : "medium",
   };
 }
-EOF
