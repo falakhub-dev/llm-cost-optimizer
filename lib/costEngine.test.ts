@@ -1,4 +1,3 @@
-cat > lib/costEngine.test.ts << 'EOF'
 import { describe, it, expect } from "vitest";
 import { analyzeLine, analyzeWorkload, costPerRequest, type WorkloadLine } from "./costEngine";
 import { getModel } from "./pricing";
@@ -82,6 +81,3 @@ describe("cost engine", () => {
     expect(w.verdict).toBe("high");
   });
 });
-EOF
-
-npm test
