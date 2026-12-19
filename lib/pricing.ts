@@ -57,7 +57,7 @@ export const MODELS: ModelPrice[] = [
     { id: "deepseek-flash", label: "DeepSeek V4.1 Flash (peak)", provider: "deepseek", tier: "small", input: 0.3, output: 1.2, cachedInput: 0.006, batchInput: null, batchOutput: null, sourceUrl: DEEPSEEK, checked: CHECKED },
 
     // Open-weight on Groq (gpt-oss; Groq lists Llama as "Contact Sales")
-    { id: "groq-gpt-oss-120b", label: "gpt-oss-120b (Groq)", provider: "open-weight", tier: "flagship", input: 0.15, output: 0.6, cachedInput: 0.075, batchInput: 0.075, batchOutput: 0.3, sourceUrl: GROQ, checked: CHECKED },
+    { id: "groq-gpt-oss-120b", label: "gpt-oss-120b (Groq)", provider: "open-weight", tier: "mid", input: 0.15, output: 0.6, cachedInput: 0.075, batchInput: 0.075, batchOutput: 0.3, sourceUrl: GROQ, checked: CHECKED },
     { id: "groq-gpt-oss-20b", label: "gpt-oss-20b (Groq)", provider: "open-weight", tier: "small", input: 0.075, output: 0.3, cachedInput: 0.0375, batchInput: 0.0375, batchOutput: 0.15, sourceUrl: GROQ, checked: CHECKED },
 ];
 
