@@ -14,6 +14,21 @@ import {
   type Quality,
 } from "@/lib/costEngine";
 
+function encodeWorkloads(lines: WorkloadLine[]) {
+  const payload = JSON.stringify({ v: 1, lines });
+  const bytes = new TextEncoder().encode(payload);
+
+  let binary = "";
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+}
+
 const STORAGE_KEY = "meterline-workloads";
 
 const providers: { id: Provider; name: string }[] = [
@@ -53,7 +68,7 @@ export default function Home() {
     }
 
     try {
-      const saved = localStorage.getItem("meterline-workloads");
+      const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -66,34 +81,25 @@ export default function Home() {
 
     return [createWorkload()];
   });
+
   const [result, setResult] = useState<WorkloadResult | null>(null);
-  // const [loaded, setLoaded] = useState(false);
+  const [shareUrl, setShareUrl] = useState("");
+  const [shareMessage, setShareMessage] = useState("");
 
   const [description, setDescription] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState("");
   const [aiSuccess, setAiSuccess] = useState("");
 
-  // Restore saved workloads
-  // useEffect(() => {
-  //   try {
-  //     const saved = localStorage.getItem(STORAGE_KEY);
-  //     if (saved) {
-  //       const parsed = JSON.parse(saved);
-  //       if (Array.isArray(parsed) && parsed.length > 0) {
-  //         setLines(parsed);
-  //       }
-  //     }
-  //   } catch {
-  //     console.warn("Could not restore saved workloads.");
-  //   }
-  //   setLoaded(true);
-  // }, []);
-
-  // Save workloads whenever they change
+  // Save workloads whenever they change.
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
   }, [lines]);
+
+  function clearShareLink() {
+    setShareUrl("");
+    setShareMessage("");
+  }
 
   function updateLine(
     index: number,
@@ -106,6 +112,7 @@ export default function Home() {
       )
     );
     setResult(null);
+    clearShareLink();
   }
 
   function changeProvider(index: number, provider: Provider) {
@@ -115,22 +122,47 @@ export default function Home() {
 
   function addWorkload() {
     if (lines.length >= 10) return;
+
     setLines((current) => [...current, createWorkload()]);
     setResult(null);
+    clearShareLink();
   }
 
   function removeWorkload(index: number) {
     if (lines.length === 1) return;
+
     setLines((current) => current.filter((_, i) => i !== index));
     setResult(null);
+    clearShareLink();
   }
 
   function calculate() {
     try {
       const calculated = analyzeWorkload(lines);
       setResult(calculated);
+      clearShareLink();
     } catch {
       alert("Please check your selected models and workload details.");
+    }
+  }
+
+  async function handleShareReport() {
+    if (!result) return;
+
+    try {
+      const encoded = encodeWorkloads(lines);
+      const url = `${window.location.origin}/report?data=${encodeURIComponent(encoded)}`;
+
+      setShareUrl(url);
+
+      try {
+        await navigator.clipboard.writeText(url);
+        setShareMessage("Share link copied successfully!");
+      } catch {
+        setShareMessage("Copy the share link from the box below.");
+      }
+    } catch {
+      setShareMessage("Unable to create the share link. Please try again.");
     }
   }
 
@@ -165,6 +197,8 @@ export default function Home() {
 
       setLines(data.lines);
       setResult(null);
+      clearShareLink();
+
       setAiSuccess(
         `${data.lines.length} workload(s) successfully filled by AI.`
       );
@@ -191,6 +225,7 @@ export default function Home() {
               LLM Cost Optimizer
             </p>
           </div>
+
           <span className="rounded-full border border-emerald-700 bg-emerald-950 px-3 py-1 text-xs text-emerald-300">
             Workload Analyzer
           </span>
@@ -202,9 +237,11 @@ export default function Home() {
           <p className="mb-2 text-sm font-semibold text-cyan-400">
             CONTROL YOUR AI SPEND
           </p>
+
           <h2 className="text-3xl font-bold sm:text-4xl">
             Optimize your LLM costs.
           </h2>
+
           <p className="mt-3 max-w-2xl text-slate-400">
             Add your AI workloads and discover opportunities to
             reduce monthly API spending without ignoring your
@@ -214,15 +251,16 @@ export default function Home() {
 
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
-
             <div className="mb-8 rounded-2xl border border-cyan-900 bg-slate-900 p-5 sm:p-6">
               <div className="mb-4">
                 <span className="text-sm font-semibold text-cyan-400">
                   AI-POWERED INTAKE
                 </span>
+
                 <h3 className="mt-2 text-xl font-bold">
                   Describe your workload in plain English
                 </h3>
+
                 <p className="mt-2 text-sm text-slate-400">
                   Tell us which AI model you use, your monthly requests
                   and typical token usage. AI will fill the form for you.
@@ -253,11 +291,15 @@ export default function Home() {
               </div>
 
               {aiError && (
-                <p className="mt-3 text-sm text-red-400">{aiError}</p>
+                <p className="mt-3 text-sm text-red-400">
+                  {aiError}
+                </p>
               )}
 
               {aiSuccess && (
-                <p className="mt-3 text-sm text-emerald-400">{aiSuccess}</p>
+                <p className="mt-3 text-sm text-emerald-400">
+                  {aiSuccess}
+                </p>
               )}
             </div>
 
@@ -266,6 +308,7 @@ export default function Home() {
               Add up to 10 different workloads.
             </p>
           </div>
+
           <button
             onClick={addWorkload}
             disabled={lines.length >= 10}
@@ -280,6 +323,7 @@ export default function Home() {
             const selectedModel = MODELS.find(
               (model) => model.id === line.modelId
             );
+
             const provider = selectedModel?.provider ?? "openai";
 
             return (
@@ -291,6 +335,7 @@ export default function Home() {
                   <h4 className="font-semibold">
                     Workload {index + 1}
                   </h4>
+
                   <button
                     onClick={() => removeWorkload(index)}
                     disabled={lines.length === 1}
@@ -303,6 +348,7 @@ export default function Home() {
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <label className="text-sm text-slate-300">
                     AI Provider
+
                     <select
                       value={provider}
                       onChange={(e) =>
@@ -320,6 +366,7 @@ export default function Home() {
 
                   <label className="text-sm text-slate-300">
                     Model
+
                     <select
                       value={line.modelId}
                       onChange={(e) =>
@@ -339,6 +386,7 @@ export default function Home() {
 
                   <label className="text-sm text-slate-300">
                     Task type
+
                     <select
                       value={line.task}
                       onChange={(e) =>
@@ -357,12 +405,17 @@ export default function Home() {
 
                   <label className="text-sm text-slate-300">
                     Monthly requests
+
                     <input
                       type="number"
                       min="0"
                       value={line.requestsPerMonth}
                       onChange={(e) =>
-                        updateLine(index, "requestsPerMonth", Number(e.target.value))
+                        updateLine(
+                          index,
+                          "requestsPerMonth",
+                          Number(e.target.value)
+                        )
                       }
                       className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"
                     />
@@ -370,12 +423,17 @@ export default function Home() {
 
                   <label className="text-sm text-slate-300">
                     Average input tokens / request
+
                     <input
                       type="number"
                       min="0"
                       value={line.inputTokens}
                       onChange={(e) =>
-                        updateLine(index, "inputTokens", Number(e.target.value))
+                        updateLine(
+                          index,
+                          "inputTokens",
+                          Number(e.target.value)
+                        )
                       }
                       className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"
                     />
@@ -383,12 +441,17 @@ export default function Home() {
 
                   <label className="text-sm text-slate-300">
                     Average output tokens / request
+
                     <input
                       type="number"
                       min="0"
                       value={line.outputTokens}
                       onChange={(e) =>
-                        updateLine(index, "outputTokens", Number(e.target.value))
+                        updateLine(
+                          index,
+                          "outputTokens",
+                          Number(e.target.value)
+                        )
                       }
                       className="mt-2 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-white"
                     />
@@ -396,6 +459,7 @@ export default function Home() {
 
                   <label className="text-sm text-slate-300">
                     Quality requirement
+
                     <select
                       value={line.quality}
                       onChange={(e) =>
@@ -411,13 +475,18 @@ export default function Home() {
 
                   <label className="text-sm text-slate-300">
                     Cached prefix share: {Math.round(line.cachedPrefixShare * 100)}%
+
                     <input
                       type="range"
                       min="0"
                       max="100"
                       value={line.cachedPrefixShare * 100}
                       onChange={(e) =>
-                        updateLine(index, "cachedPrefixShare", Number(e.target.value) / 100)
+                        updateLine(
+                          index,
+                          "cachedPrefixShare",
+                          Number(e.target.value) / 100
+                        )
                       }
                       className="mt-4 w-full accent-cyan-500"
                     />
@@ -425,13 +494,18 @@ export default function Home() {
 
                   <label className="text-sm text-slate-300">
                     Batchable requests: {Math.round(line.batchableShare * 100)}%
+
                     <input
                       type="range"
                       min="0"
                       max="100"
                       value={line.batchableShare * 100}
                       onChange={(e) =>
-                        updateLine(index, "batchableShare", Number(e.target.value) / 100)
+                        updateLine(
+                          index,
+                          "batchableShare",
+                          Number(e.target.value) / 100
+                        )
                       }
                       className="mt-4 w-full accent-cyan-500"
                     />
@@ -449,6 +523,7 @@ export default function Home() {
           >
             Calculate my savings →
           </button>
+
           <p className="text-xs text-slate-500">
             Your workloads are saved in this browser.
           </p>
@@ -459,35 +534,73 @@ export default function Home() {
             <p className="text-sm font-semibold text-emerald-400">
               COST ANALYSIS
             </p>
+
             <h3 className="mt-2 text-2xl font-bold">
               Your estimated savings
             </h3>
 
+            {/* Share report */}
+            <div className="mt-5">
+              <button
+                onClick={handleShareReport}
+                className="rounded-lg border border-cyan-600 px-5 py-3 text-sm font-semibold text-cyan-300 hover:bg-cyan-950"
+              >
+                🔗 Share Report
+              </button>
+
+              {shareMessage && (
+                <p className="mt-3 text-sm text-emerald-400">
+                  {shareMessage}
+                </p>
+              )}
+
+              {shareUrl && (
+                <input
+                  type="text"
+                  readOnly
+                  value={shareUrl}
+                  onClick={(e) => e.currentTarget.select()}
+                  className="mt-3 w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-xs text-slate-300"
+                  aria-label="Shareable report URL"
+                />
+              )}
+            </div>
+
             <div className="mt-6 grid gap-4 sm:grid-cols-3">
               <div className="rounded-xl bg-slate-950 p-4">
-                <p className="text-sm text-slate-400">Current monthly cost</p>
+                <p className="text-sm text-slate-400">
+                  Current monthly cost
+                </p>
                 <p className="mt-2 text-2xl font-bold">
                   {money(result.currentMonthly)}
                 </p>
               </div>
+
               <div className="rounded-xl bg-slate-950 p-4">
-                <p className="text-sm text-slate-400">Optimized monthly cost</p>
+                <p className="text-sm text-slate-400">
+                  Optimized monthly cost
+                </p>
                 <p className="mt-2 text-2xl font-bold text-emerald-400">
                   {money(result.optimizedMonthly)}
                 </p>
               </div>
+
               <div className="rounded-xl bg-slate-950 p-4">
-                <p className="text-sm text-slate-400">Estimated annual savings</p>
+                <p className="text-sm text-slate-400">
+                  Estimated annual savings
+                </p>
                 <p className="mt-2 text-2xl font-bold text-cyan-400">
                   {money(result.annualSavings)}
                 </p>
               </div>
             </div>
 
-
             {/* Cost comparison chart */}
             <div className="mt-8 rounded-xl border border-slate-800 bg-slate-950 p-5">
-              <h4 className="font-semibold">Monthly cost comparison</h4>
+              <h4 className="font-semibold">
+                Monthly cost comparison
+              </h4>
+
               <p className="mt-1 text-xs text-slate-400">
                 Estimated current cost vs optimized cost
               </p>
@@ -504,14 +617,27 @@ export default function Home() {
                   color: "bg-emerald-500",
                 },
               ].map((item) => {
-                const maxCost = Math.max(result.currentMonthly, result.optimizedMonthly, 1);
-                const percentage = Math.max((item.amount / maxCost) * 100, 1);
+                const maxCost = Math.max(
+                  result.currentMonthly,
+                  result.optimizedMonthly,
+                  1
+                );
+
+                const percentage = Math.max(
+                  (item.amount / maxCost) * 100,
+                  1
+                );
 
                 return (
                   <div key={item.label} className="mt-5">
                     <div className="mb-2 flex justify-between gap-3 text-sm">
-                      <span className="text-slate-300">{item.label}</span>
-                      <span className="font-semibold">{money(item.amount)}</span>
+                      <span className="text-slate-300">
+                        {item.label}
+                      </span>
+
+                      <span className="font-semibold">
+                        {money(item.amount)}
+                      </span>
                     </div>
 
                     <div className="h-4 overflow-hidden rounded-full bg-slate-800">
@@ -527,7 +653,10 @@ export default function Home() {
 
             {/* Optimization levers chart */}
             <div className="mt-5 rounded-xl border border-slate-800 bg-slate-950 p-5">
-              <h4 className="font-semibold">Where your savings come from</h4>
+              <h4 className="font-semibold">
+                Where your savings come from
+              </h4>
+
               <p className="mt-1 text-xs text-slate-400">
                 Estimated monthly savings by optimization strategy
               </p>
@@ -537,12 +666,19 @@ export default function Home() {
                   ...Object.values(result.levers),
                   1
                 );
-                const percentage = Math.max((amount / maxSaving) * 100, 0);
+
+                const percentage = Math.max(
+                  (amount / maxSaving) * 100,
+                  0
+                );
 
                 return (
                   <div key={name} className="mt-5">
                     <div className="mb-2 flex justify-between gap-3 text-sm">
-                      <span className="capitalize text-slate-300">{name}</span>
+                      <span className="capitalize text-slate-300">
+                        {name}
+                      </span>
+
                       <span className="font-semibold text-emerald-400">
                         {money(amount)}
                       </span>
@@ -559,21 +695,26 @@ export default function Home() {
               })}
             </div>
 
-            <h4 className="mt-8 font-semibold">Savings breakdown</h4>
+            <h4 className="mt-8 font-semibold">
+              Savings breakdown
+            </h4>
+
             <div className="mt-3 space-y-3">
               {Object.entries(result.levers).map(([name, amount]) => (
                 <div
                   key={name}
                   className="flex justify-between border-b border-slate-800 pb-2 text-sm"
                 >
-                  <span className="capitalize text-slate-300">{name}</span>
+                  <span className="capitalize text-slate-300">
+                    {name}
+                  </span>
+
                   <span className="font-semibold text-emerald-400">
                     {money(amount)}
                   </span>
                 </div>
               ))}
             </div>
-
 
             <p className="mt-6 rounded-lg border border-amber-900 bg-amber-950/30 p-4 text-sm text-amber-200">
               <strong>Important:</strong> These figures are estimates based on
@@ -583,19 +724,28 @@ export default function Home() {
               committed-capacity discount is an assumption, not a guaranteed offer.
             </p>
 
-            <h4 className="mt-8 font-semibold">Recommended models</h4>
+            <h4 className="mt-8 font-semibold">
+              Recommended models
+            </h4>
+
             {result.lines.map((item, index) => {
               const model = MODELS.find(
                 (m) => m.id === item.recommendedModelId
               );
+
               return (
-                <div key={index} className="mt-3 rounded-lg bg-slate-950 p-4">
+                <div
+                  key={index}
+                  className="mt-3 rounded-lg bg-slate-950 p-4"
+                >
                   <p className="text-sm text-slate-400">
                     Workload {index + 1}
                   </p>
+
                   <p className="mt-1 font-semibold">
                     {model?.label ?? item.recommendedModelId}
                   </p>
+
                   <p className="mt-2 text-sm text-slate-400">
                     {item.reason}
                   </p>
