@@ -62,26 +62,12 @@ function money(value: number) {
 }
 
 export default function Home() {
-  const [lines, setLines] = useState<WorkloadLine[]>(() => {
-    if (typeof window === "undefined") {
-      return [createWorkload()];
-    }
+  // Keep the initial state identical on server and browser.
+  const [lines, setLines] = useState<WorkloadLine[]>([
+    createWorkload(),
+  ]);
 
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch {
-      // Use the default workload if saved data is invalid.
-    }
-
-    return [createWorkload()];
-  });
-
+  const [isLoaded, setIsLoaded] = useState(false);
   const [result, setResult] = useState<WorkloadResult | null>(null);
   const [shareUrl, setShareUrl] = useState("");
   const [shareMessage, setShareMessage] = useState("");
@@ -91,10 +77,43 @@ export default function Home() {
   const [aiError, setAiError] = useState("");
   const [aiSuccess, setAiSuccess] = useState("");
 
-  // Save workloads whenever they change.
+  // Restore saved workloads after hydration.
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+
+      if (saved) {
+        const parsed = JSON.parse(saved);
+
+        const savedLines = Array.isArray(parsed)
+          ? parsed
+          : parsed?.v === 1 && Array.isArray(parsed.lines)
+            ? parsed.lines
+            : null;
+
+        if (
+          savedLines &&
+          savedLines.length > 0 &&
+          savedLines.length <= 10
+        ) {
+          // Intentional state restoration from browser storage.
+          // eslint-disable-next-line react-hooks/set-state-in-effect
+          setLines(savedLines);
+        }
+      }
+    } catch {
+      // Keep the default workload if saved data is invalid.
+    } finally {
+      setIsLoaded(true);
+    }
+  }, []);
+
+  // Save only after the initial storage read is complete.
+  useEffect(() => {
+    if (!isLoaded) return;
+
     localStorage.setItem(STORAGE_KEY, JSON.stringify(lines));
-  }, [lines]);
+  }, [lines, isLoaded]);
 
   function clearShareLink() {
     setShareUrl("");
@@ -111,13 +130,17 @@ export default function Home() {
         i === index ? { ...line, [field]: value } : line
       )
     );
+
     setResult(null);
     clearShareLink();
   }
 
   function changeProvider(index: number, provider: Provider) {
     const model = MODELS.find((m) => m.provider === provider);
-    if (model) updateLine(index, "modelId", model.id);
+
+    if (model) {
+      updateLine(index, "modelId", model.id);
+    }
   }
 
   function addWorkload() {
@@ -250,7 +273,7 @@ export default function Home() {
         </div>
 
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="mb-8 rounded-2xl border border-cyan-900 bg-slate-900 p-5 sm:p-6">
               <div className="mb-4">
                 <span className="text-sm font-semibold text-cyan-400">
@@ -291,9 +314,7 @@ export default function Home() {
               </div>
 
               {aiError && (
-                <p className="mt-3 text-sm text-red-400">
-                  {aiError}
-                </p>
+                <p className="mt-3 text-sm text-red-400">{aiError}</p>
               )}
 
               {aiSuccess && (
@@ -474,7 +495,8 @@ export default function Home() {
                   </label>
 
                   <label className="text-sm text-slate-300">
-                    Cached prefix share: {Math.round(line.cachedPrefixShare * 100)}%
+                    Cached prefix share:{" "}
+                    {Math.round(line.cachedPrefixShare * 100)}%
 
                     <input
                       type="range"
@@ -493,7 +515,8 @@ export default function Home() {
                   </label>
 
                   <label className="text-sm text-slate-300">
-                    Batchable requests: {Math.round(line.batchableShare * 100)}%
+                    Batchable requests:{" "}
+                    {Math.round(line.batchableShare * 100)}%
 
                     <input
                       type="range"
@@ -539,7 +562,6 @@ export default function Home() {
               Your estimated savings
             </h3>
 
-            {/* Share report */}
             <div className="mt-5">
               <button
                 onClick={handleShareReport}
@@ -595,7 +617,6 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Cost comparison chart */}
             <div className="mt-8 rounded-xl border border-slate-800 bg-slate-950 p-5">
               <h4 className="font-semibold">
                 Monthly cost comparison
@@ -651,7 +672,6 @@ export default function Home() {
               })}
             </div>
 
-            {/* Optimization levers chart */}
             <div className="mt-5 rounded-xl border border-slate-800 bg-slate-950 p-5">
               <h4 className="font-semibold">
                 Where your savings come from
