@@ -79,4 +79,68 @@ describe("rate limiting and daily budget", () => {
 
     expect(reserveDailyBudget(0.7, 1, t).ok).toBe(true);
   });
+
+  it("blocks new reservations after actual daily spending reaches the budget", () => {
+    const t = Date.now();
+
+    const reservation = reserveDailyBudget(0.8, 1, t);
+
+    if (reservation.ok) {
+      settleDailyBudget(reservation.reservationId, 0.8);
+    }
+
+    expect(reserveDailyBudget(0.3, 1, t)).toEqual({
+      ok: false,
+      reason: "daily",
+    });
+  });
+
+  it("keeps the reserved estimate when actual usage is unavailable", () => {
+    const t = Date.now();
+
+    const reservation = reserveDailyBudget(0.7, 1, t);
+
+    if (reservation.ok) {
+      settleDailyBudget(reservation.reservationId, Number.NaN);
+    }
+
+    expect(reserveDailyBudget(0.4, 1, t)).toEqual({
+      ok: false,
+      reason: "daily",
+    });
+  });
+
+  it("rejects invalid budget values", () => {
+    const t = Date.now();
+
+    expect(reserveDailyBudget(-1, 1, t).ok).toBe(false);
+    expect(reserveDailyBudget(0.2, 0, t).ok).toBe(false);
+    expect(reserveDailyBudget(Number.NaN, 1, t).ok).toBe(false);
+  });
+
+  it("resets daily spending on the next UTC day", () => {
+    const dayOne = Date.UTC(2026, 11, 20, 12, 0, 0);
+    const dayTwo = Date.UTC(2026, 11, 21, 12, 0, 0);
+
+    const reservation = reserveDailyBudget(0.9, 1, dayOne);
+
+    if (reservation.ok) {
+      settleDailyBudget(reservation.reservationId, 0.9);
+    }
+
+    expect(reserveDailyBudget(0.5, 1, dayTwo).ok).toBe(true);
+  });
+
+  it("does not settle the same reservation twice", () => {
+    const t = Date.now();
+
+    const reservation = reserveDailyBudget(0.5, 1, t);
+
+    if (reservation.ok) {
+      settleDailyBudget(reservation.reservationId, 0.4);
+      settleDailyBudget(reservation.reservationId, 0.4);
+    }
+
+    expect(reserveDailyBudget(0.6, 1, t).ok).toBe(true);
+  });
 });
