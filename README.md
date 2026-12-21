@@ -128,3 +128,15 @@ Built by [Falaknaaz Ansari](https://github.com/falakhub-dev).
 
 GitHub: https://github.com/falakhub-dev/llm-cost-optimizer
 EOF
+
+## Decisions and Trade-offs
+
+1. **Manual input alongside AI intake:** AI makes workload entry easier, but manual entry keeps the product usable when AI is unavailable or produces incorrect suggestions.
+2. **Local storage for workload persistence:** This avoids requiring user accounts or a database for the prototype, but data does not automatically sync across devices.
+3. **Server-side Gemini integration:** Keeping the API key on the server protects the secret from browser exposure, while adding API latency and usage costs.
+4. **Heuristic model tiers:** Internal flagship, mid and small tiers simplify comparisons, but they do not guarantee equal quality across providers or tasks.
+5. **Estimated savings instead of automatic changes:** Users can review cost scenarios without giving Meterline access to production systems, but they must implement and verify optimizations themselves.
+
+## Screenshots and Demo
+
+Screenshots and a demo walkthrough should be added here before submission. Only actual captured screenshots and a working video URL should be published.
