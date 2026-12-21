@@ -138,5 +138,32 @@ EOF
 5. **Estimated savings instead of automatic changes:** Users can review cost scenarios without giving Meterline access to production systems, but they must implement and verify optimizations themselves.
 
 ## Screenshots and Demo
+### Homepage
+![Meterline Homepage](public/screenshots/home.png)
 
-Screenshots and a demo walkthrough should be added here before submission. Only actual captured screenshots and a working video URL should be published.
+### Workload Form
+![Workload Form](public/screenshots/workload-form.png)
+
+### Results
+![Cost Analysis](public/screenshots/results-overview.png)
+
+### Shared Report
+![Shared Report](public/screenshots/shared-report.png)## Screenshots and Demo
+
+### Homepage
+![Meterline Homepage](public/screenshots/home-page.png)
+
+### Results Overview
+![Results Overview](public/screenshots/results-overview.png)
+
+### Savings Breakdown
+![Savings Breakdown](public/screenshots/savings-breakdown.png)
+
+### Shared Report
+![Shared Report](public/screenshots/shared-report.png)
+
+### Demo Video
+[Watch Meterline Demo](https://drive.google.com/file/d/18S3VXKLT4okZeDA4UsOoSpdHMvYdawVM/view?usp=sharing)
+
+
+
